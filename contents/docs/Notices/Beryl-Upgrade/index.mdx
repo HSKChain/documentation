@@ -38,7 +38,7 @@ Pull the latest copies before restart, or run `./fetch-config.sh` if you use the
 | `rollup.json` | Hardfork timestamps (including `h20_time` / `h20_activation_admin`), batch inbox, and other rollup parameters for **op-node** |
 | `genesis.json` | Chain genesis / hardfork configuration consumed by **op-reth** (format differs from `rollup.json`) |
 
-Official download URLs will be published with the final Beryl configs. Placeholder locations (content updated in place once live):
+Official download URLs (content is updated in place at these locations):
 
 ```bash
 # Testnet
@@ -54,7 +54,7 @@ curl -o genesis.json "https://hashkeychain.s3.ap-southeast-1.amazonaws.com/mainn
 
 | Field | Testnet value | Mainnet |
 | ----- | ------------- | ------- |
-| `h20_time` | `1796194800` (provisional — 2026-12-02 07:00:00 UTC) | TBA |
+| `h20_time` | `1796194800` (2026-12-02 07:00:00 UTC) | TBA |
 | `h20_activation_admin` | `0x6d0FdA4aFE51973c8b49F36958463753d80fe44f` (HSK Testnet Safe multisig) | TBA |
 
 ```json
@@ -65,19 +65,19 @@ curl -o genesis.json "https://hashkeychain.s3.ap-southeast-1.amazonaws.com/mainn
 ```
 
 <Note title="Config publication" type="warning">
-  Final `rollup.json` and `genesis.json` download links will be updated here when published. Do not restart onto Beryl until those files are live. Mainnet values will be announced separately.
+  Do not restart onto Beryl until the published `rollup.json` / `genesis.json` at the URLs above include these fields. Mainnet values will be announced separately.
 </Note>
 
 ## Activation Schedule
 
 All times are UTC.
 
-- **Testnet** Beryl activation is currently scheduled for **2026-12-02 07:00:00 UTC** (15:00 UTC+8). This time is provisional and will be locked once the final `rollup.json` is published.
-- **Mainnet** activation time is **not yet finalized** and will be announced separately.
+- **Testnet** Beryl activation: **2026-12-02 07:00:00 UTC** (15:00 UTC+8).
+- **Mainnet** activation time is TBA and will be announced separately.
 
 | Hardfork | Testnet (UTC) | Testnet Unix | Mainnet (UTC) | Mainnet Unix |
 |----------|---------------|--------------|---------------|--------------|
-| Beryl | 2026-12-02 07:00:00 (provisional) | `1796194800` | TBA | TBA |
+| Beryl | 2026-12-02 07:00:00 | `1796194800` | TBA | TBA |
 
 ## Component Versions
 
