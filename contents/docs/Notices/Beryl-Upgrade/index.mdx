@@ -1,0 +1,152 @@
+---
+title: Beryl Network Upgrade
+description: HSKChain is activating the Beryl hardfork. This notice covers the activation schedule, rollup.json fields (h20_time, h20_activation_admin), updated rollup.json and genesis.json, and the required op-node / op-reth images.
+
+---
+
+<Note title="Action Required" type="warning">
+  All node operators (RPC, full, and archive nodes) must migrate to **op-reth** + **op-node** (H20-derivation builds), pull the latest **`rollup.json`** and **`genesis.json`**, and restart **before the activation time**. **op-geth is not supported for Beryl.** Nodes that are not upgraded in time will diverge from the network (chain split) and will have to re-sync.
+</Note>
+
+## Overview
+
+HSKChain will activate the **Beryl** hardfork. Beryl is HSKChain’s adaptation of Base’s [Beryl](https://docs.base.org/upgrades/beryl/overview) upgrade: it moves the reference execution client fully onto **op-reth**, introduces HSKChain’s native token issuance precompiles (**[H20](/docs/Build-on-HashKey-Chain/H20)**), and updates derivation / rollup configuration accordingly.
+
+This upgrade introduces two new fields in `rollup.json` that control Beryl / H20 activation:
+
+| Field | Description |
+| ----- | ----------- |
+| `h20_time` | Unix timestamp when Beryl activates |
+| `h20_activation_admin` | Admin account for the Activation Registry (can call `activate` / `deactivate` for H20 features). This is **not** the Activation Registry contract address itself. |
+
+Along with the fork schedule, this release publishes new **`rollup.json`** and **`genesis.json`** files. Node operators must run the H20-derivation builds of **op-node** and **op-reth**.
+
+<Note title="op-geth end of support" type="danger">
+  Beryl **does not support op-geth**. Operators still on op-geth must migrate to op-reth before activation. Existing op-geth datadirs are **not** compatible with op-reth — start a fresh `reth` volume or restore an official op-reth snapshot (see [RPC & Node Provider](/docs/Build-on-HashKey-Chain/RPC-Node-Provider#syncing-from-a-snapshot)).
+</Note>
+
+For H20 system addresses, feature keys, token address rules, and the supported capability surface, see **[H20](/docs/Build-on-HashKey-Chain/H20)**.
+
+## Rollup & genesis configuration
+
+Node software reads fork activation from **`rollup.json`** (op-node) and chain genesis parameters from **`genesis.json`** (execution layer / op-reth). Both files are updated for this upgrade — they use **different formats**, so always download each file from its official URL (do not assume the same schema).
+
+Pull the latest copies before restart, or run `./fetch-config.sh` if you use the [fullnode-sync](https://github.com/HSKChain/fullnode-sync) stack.
+
+| File | Purpose |
+| ---- | ------- |
+| `rollup.json` | Hardfork timestamps (including `h20_time` / `h20_activation_admin`), batch inbox, and other rollup parameters for **op-node** |
+| `genesis.json` | Chain genesis / hardfork configuration consumed by **op-reth** (format differs from `rollup.json`) |
+
+Official download URLs will be published with the final Beryl configs. Placeholder locations (content updated in place once live):
+
+```bash
+# Testnet
+curl -o rollup.json "https://hashkeychain.s3.ap-southeast-1.amazonaws.com/testnet/rollup.json"
+curl -o genesis.json "https://hashkeychain.s3.ap-southeast-1.amazonaws.com/testnet/genesis.json"
+
+# Mainnet
+curl -o rollup.json "https://hashkeychain.s3.ap-southeast-1.amazonaws.com/mainnet/rollup.json"
+curl -o genesis.json "https://hashkeychain.s3.ap-southeast-1.amazonaws.com/mainnet/genesis.json"
+```
+
+### Confirmed `rollup.json` values (Testnet)
+
+| Field | Testnet value | Mainnet |
+| ----- | ------------- | ------- |
+| `h20_time` | `1796194800` (provisional — 2026-12-02 07:00:00 UTC) | TBA |
+| `h20_activation_admin` | `0x6d0FdA4aFE51973c8b49F36958463753d80fe44f` (HSK Testnet Safe multisig) | TBA |
+
+```json
+{
+  "h20_time": 1796194800,
+  "h20_activation_admin": "0x6d0FdA4aFE51973c8b49F36958463753d80fe44f"
+}
+```
+
+<Note title="Config publication" type="warning">
+  Final `rollup.json` and `genesis.json` download links will be updated here when published. Do not restart onto Beryl until those files are live. Mainnet values will be announced separately.
+</Note>
+
+## Activation Schedule
+
+All times are UTC.
+
+- **Testnet** Beryl activation is currently scheduled for **2026-12-02 07:00:00 UTC** (15:00 UTC+8). This time is provisional and will be locked once the final `rollup.json` is published.
+- **Mainnet** activation time is **not yet finalized** and will be announced separately.
+
+| Hardfork | Testnet (UTC) | Testnet Unix | Mainnet (UTC) | Mainnet Unix |
+|----------|---------------|--------------|---------------|--------------|
+| Beryl | 2026-12-02 07:00:00 (provisional) | `1796194800` | TBA | TBA |
+
+## Component Versions
+
+The following software versions are required for the Beryl upgrade. These are the versions node operators must be running before the activation time.
+
+| Component | Required Version | Docker Image |
+|-----------|------------------|--------------|
+| op-reth | `v2.8.1-h20-derivation` | `public.ecr.aws/hsk-group/op-reth:v2.8.1-h20-derivation` |
+| op-node | `v1.20.1-h20-derivation` | `public.ecr.aws/hsk-group/op-node:v1.20.1-h20-derivation` |
+
+## Required Actions for Node Operators
+
+Follow the [RPC & Node Provider](/docs/Build-on-HashKey-Chain/RPC-Node-Provider) guide if you are setting up a node from scratch. Existing operators should:
+
+### 1. Update the node software versions
+
+Update the image tags in your `.env` (same variable names used by `fullnode-sync`):
+
+```bash
+# execution layer — op-reth (op-geth is not supported)
+RETH_IMAGE=public.ecr.aws/hsk-group/op-reth:v2.8.1-h20-derivation
+# consensus layer — op-node
+NODE_IMAGE=public.ecr.aws/hsk-group/op-node:v1.20.1-h20-derivation
+```
+
+### 2. Update `rollup.json` and `genesis.json`
+
+Pull the latest configuration files from the official URLs (see [Rollup & genesis configuration](#rollup--genesis-configuration) above). Confirm that `rollup.json` contains:
+
+```json
+{
+  "h20_time": 1796194800,
+  "h20_activation_admin": "0x6d0FdA4aFE51973c8b49F36958463753d80fe44f"
+}
+```
+
+If your `.env` sets `ROLLUP_CONFIG_URL` and `GENESIS_URL` to the official URLs, re-run `./fetch-config.sh` so both **op-node** and **op-reth** load the new config:
+
+```bash
+./fetch-config.sh
+```
+
+op-reth does **not** require hardfork override CLI flags for Beryl — activation is driven by the published `rollup.json` / `genesis.json`.
+
+### 3. Restart and verify
+
+```bash
+docker compose --env-file .env up -d
+docker compose logs -f reth
+docker compose logs -f node
+```
+
+Confirm the upgrade is configured correctly:
+
+- **op-node** startup logs show the correct Beryl activation time (`h20_time`).
+- **op-reth** is running the `v2.8.1-h20-derivation` image and loads the updated genesis / chain config.
+- The node continues to follow the chain head after the activation time (no reorg / divergence).
+
+## What’s new for applications
+
+Beryl enables **[H20](/docs/Build-on-HashKey-Chain/H20)** — HSKChain’s native token issuance path (Asset V1 + Stablecoin V1 precompiles). It does **not** include Base Beryl’s Faster Withdrawals L1 changes.
+
+See the [H20](/docs/Build-on-HashKey-Chain/H20) docs for:
+
+- System addresses (`0x0177` namespace)
+- Feature activation keys (`hsk.h20_asset` / `hsk.h20_stablecoin`)
+- Token address derivation rules
+- Included / excluded capability surface
+
+## Need Help?
+
+If you run into issues during the upgrade, reach out on the [HSKChain Discord](https://discord.com/invite/V7kypNm9cS). For the full node setup and configuration templates, see the [RPC & Node Provider](/docs/Build-on-HashKey-Chain/RPC-Node-Provider) guide.

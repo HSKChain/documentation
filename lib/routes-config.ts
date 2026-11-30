@@ -28,6 +28,7 @@ export const ROUTES: EachRoute[] = [
     noLink: true,
     isSeparator: true,
     items: [
+      { title: "Beryl Network Upgrade", href: "/Beryl-Upgrade" },
       { title: "Jovian Network Upgrade", href: "/Jovian-Upgrade" },
     ],
   },
@@ -39,6 +40,7 @@ export const ROUTES: EachRoute[] = [
     items: [
       { title: "Network Info", href: "/network-info" },
       { title: "Token Contracts", href: "/Token-Contracts" },
+      { title: "H20", href: "/H20" },
       { title: "Contract Addresses", href: "/Contract-Addresses" },
       { title: "Tools", href: "/Tools", noLink: true,
         items: [
@@ -54,7 +56,6 @@ export const ROUTES: EachRoute[] = [
       },
       { title: "Fee", href: "/Fee" },
       { title: "RPC & Node Provider", href: "/RPC-Node-Provider" },
-      { title: "Flashblocks", href: "/Flashblocks" },
     ],
   },{
     title: "Learn",
