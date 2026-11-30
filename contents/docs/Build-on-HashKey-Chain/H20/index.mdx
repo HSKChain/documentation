@@ -1,0 +1,100 @@
+---
+title: H20
+description: H20 is HSKChain’s native token issuance path — ERC-20-compatible assets and stablecoins that run as Rust precompiles inside the node. This page covers system addresses, feature activation, token address rules, and the supported capability surface.
+---
+
+H20 is HSKChain’s native token standard, activated with the [Beryl](/docs/Notices/Beryl-Upgrade) hardfork. It is HSKChain’s adaptation of Base’s [B20](https://docs.base.org/upgrades/beryl/overview): tokens expose an ERC-20-compatible interface, but execute as **Rust precompiles inside the node** rather than as ordinary Solidity ERC-20 contracts.
+
+<Note title="Beryl activation required">
+  H20 is available only after the Beryl hardfork activates. Node operators must run the H20-derivation **op-reth** + **op-node** images — see the [Beryl Network Upgrade](/docs/Notices/Beryl-Upgrade) notice. For deployed ERC-20 / bridged token addresses (not H20), see [Token Contracts](/docs/Build-on-HashKey-Chain/Token-Contracts).
+</Note>
+
+## System addresses (`0x0177` namespace)
+
+HSKChain does **not** reuse Base’s B20 singleton addresses. H20 uses an `0x0177` namespace:
+
+| Precompile | HSKChain address | Base (Beryl) equivalent |
+| ---------- | ---------------- | ----------------------- |
+| H20 Factory | `0x0177FF0000000000000000000000000000000000` | `0xB20f000000000000000000000000000000000000` |
+| Activation Registry | `0x0177FF0000000000000000000000000000000001` | `0x8453000000000000000000000000000000000001` |
+| Policy Registry | `0x0177FF0000000000000000000000000000000002` | `0x8453000000000000000000000000000000000002` |
+
+## Activation Registry admin
+
+Beryl / H20 activation is configured in `rollup.json`:
+
+| Field | Description |
+| ----- | ----------- |
+| `h20_time` | Unix timestamp when Beryl activates |
+| `h20_activation_admin` | Admin account for the Activation Registry. This is **not** the registry contract address itself. |
+
+- **Registry:** `0x0177FF0000000000000000000000000000000001`
+- **Admin (Testnet):** `0x6d0FdA4aFE51973c8b49F36958463753d80fe44f` (Safe multisig on HSK Testnet)
+- **Admin (Mainnet):** TBA
+
+That admin may call on L2:
+
+- `activate(bytes32 feature)`
+- `deactivate(bytes32 feature)`
+
+This permission only controls H20 feature switches — it is **not** a chain-wide admin.
+
+## Feature activation keys
+
+Activating Beryl does **not** automatically open token creation. Each variant is gated independently by the Activation Registry and must be activated separately:
+
+| Feature key | Variant |
+| ----------- | ------- |
+| `hsk.h20_asset` | Asset V1 |
+| `hsk.h20_stablecoin` | Stablecoin V1 |
+
+## Token address rules
+
+H20 tokens do **not** use Base’s `0xB2` prefix. HSKChain derives addresses as:
+
+```
+0x0177
++ 8 zero bytes
++ variant byte
++ first 9 bytes of keccak256(abi.encode(creator, salt))
+```
+
+Where `address[10]` (0-indexed; the 11th byte) is the variant discriminant:
+
+| Variant | `address[10]` | Layout (conceptual) |
+| ------- | ------------- | ------------------- |
+| Asset (`0x00`) | `0x00` | `0x0177000000000000000000` + hash tail |
+| Stablecoin (`0x01`) | `0x01` | `0x0177000000000000000001` + hash tail |
+
+## Included capabilities
+
+H20 includes both **Asset V1** and **Stablecoin V1**, with the following Beryl V1 surface retained:
+
+- Allowlist / Blocklist policies
+- Transfer sender / receiver / executor policies
+- Mint receiver policy
+- Mint / Burn / BurnBlocked
+- Pause / Unpause, including per-scope `TRANSFER` / `MINT` / `BURN` pause
+- Admin / Mint / Burn / Pause / Metadata roles
+- Permit
+- Supply cap
+- Metadata, memo, and batch operations
+- Beryl ABI, storage ordering, gas, events, and revert bytes
+
+## Not included
+
+Compared with Base Beryl, H20 on HSKChain does **not** include:
+
+- **Faster Withdrawals** (Base’s single-proof 7-day → 5-day change). That path touches L1 contracts (`AggregateVerifier`, `DisputeGameFactory`, `AnchorStateRegistry`, `OptimismPortal`). H20 only ports L2 execution precompiles and does **not** change L1 Portal / DGF / ASR or withdrawal finality.
+- TxContext
+- NonceManager
+- EIP-8130
+- Cobalt behaviors
+- State-backed ActivationRegistry admin
+- `setAdmin(address)` admin rotation
+
+## Related
+
+- [Beryl Network Upgrade](/docs/Notices/Beryl-Upgrade) — activation schedule, node images, `rollup.json` / `genesis.json`
+- [Token Contracts](/docs/Build-on-HashKey-Chain/Token-Contracts) — deployed ERC-20 / bridged token addresses
+- [Contract Addresses](/docs/Build-on-HashKey-Chain/Contract-Addresses) — L2 system predeploys
