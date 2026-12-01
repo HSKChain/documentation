@@ -99,8 +99,8 @@ docker compose logs -f node
 Recommended image tags:
 
 ```bash
-RETH_IMAGE=public.ecr.aws/hsk-group/op-reth:v2.8.1-h20-derivation
-NODE_IMAGE=public.ecr.aws/hsk-group/op-node:v1.20.1-h20-derivation
+RETH_IMAGE=public.ecr.aws/hskchain/op-reth:v2.8.1-h20-derivation
+NODE_IMAGE=public.ecr.aws/hskchain/op-node:v1.20.1-h20-derivation
 ```
 
 ## Configuration Templates
@@ -111,7 +111,7 @@ Create a `.env` file with the following content for HSKChain Mainnet, replacing 
 
 ```bash
 # op-reth image
-RETH_IMAGE=public.ecr.aws/hsk-group/op-reth:v2.8.1-h20-derivation
+RETH_IMAGE=public.ecr.aws/hskchain/op-reth:v2.8.1-h20-derivation
 # comma-separated enode URLs for op-reth trusted peers
 RETH_TRUSTED_PEERS="enode://5ecd6d2054a58fa00729b73396044a35e6aceeafe58373d2f26b3f50a3934175fb56f8efa538381430889771613beaabf1177805910bbd34e4b4840320914690@mainnet-bootnodes.hsk.xyz:30615,enode://bd244da2a066e15f82d4bfb7f2732c5b5bac44cefb36cefef01a4c0e87e72b42004d012c9a294b8402ebf67491777f280ffbcc93a71157921d6d358b19ddac67@mainnet-bootnodes.hsk.xyz:30616,enode://a5bba6459ac3a075a4a8941478a4ef8d167460191c89632004b17e4b2d7beea52cdc1a2d376f35e996ad44ccac8db25f900700aad6991d015bdc4db072832063@mainnet-bootnodes.hsk.xyz:30617"
 # genesis file url link
@@ -126,7 +126,7 @@ SEQUENCER_HTTP=https://mainnet.hsk.xyz
 
 # OP_NODE_LOG_LEVEL=Debug
 # node image
-NODE_IMAGE=public.ecr.aws/hsk-group/op-node:v1.20.1-h20-derivation
+NODE_IMAGE=public.ecr.aws/hskchain/op-node:v1.20.1-h20-derivation
 
 # l1 rpc url
 L1_RPC=
@@ -149,7 +149,7 @@ Create a `.env` file with the following content for HSKChain Testnet, replacing 
 
 ```bash
 # op-reth image
-RETH_IMAGE=public.ecr.aws/hsk-group/op-reth:v2.8.1-h20-derivation
+RETH_IMAGE=public.ecr.aws/hskchain/op-reth:v2.8.1-h20-derivation
 # comma-separated enode URLs for op-reth trusted peers
 RETH_TRUSTED_PEERS="enode://0492e74fb10579a3c53a327ee42dc70db35e7e0aebd73793a806afccb86b30acecb8fe9d024e06bb3fd154c678926d884df3ae696c71adcbf1339a5762e19c4d@testnet-bootnodes.hsk.xyz:30303,enode://dba82c6b384844a00a54ecdfcb34c209ea714072558db80512d4c65e760846d054cf3f58a826cba33b6b410498559b7e41b147dfa487f8cba3d25d2b5bb9e7bc@testnet-bootnodes.hsk.xyz:30304"
 # genesis file url link
@@ -164,7 +164,7 @@ SEQUENCER_HTTP=https://testnet.hsk.xyz
 
 # OP_NODE_LOG_LEVEL=Debug
 # node image
-NODE_IMAGE=public.ecr.aws/hsk-group/op-node:v1.20.1-h20-derivation
+NODE_IMAGE=public.ecr.aws/hskchain/op-node:v1.20.1-h20-derivation
 
 # l1 rpc url
 L1_RPC=

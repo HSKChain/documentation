@@ -85,8 +85,8 @@ The following software versions are required for the Beryl upgrade. These are th
 
 | Component | Required Version | Docker Image |
 |-----------|------------------|--------------|
-| op-reth | `v2.8.1-h20-derivation` | `public.ecr.aws/hsk-group/op-reth:v2.8.1-h20-derivation` |
-| op-node | `v1.20.1-h20-derivation` | `public.ecr.aws/hsk-group/op-node:v1.20.1-h20-derivation` |
+| op-reth | `v2.8.1-h20-derivation` | `public.ecr.aws/hskchain/op-reth:v2.8.1-h20-derivation` |
+| op-node | `v1.20.1-h20-derivation` | `public.ecr.aws/hskchain/op-node:v1.20.1-h20-derivation` |
 
 ## Required Actions for Node Operators
 
@@ -98,9 +98,9 @@ Update the image tags in your `.env` (same variable names used by `fullnode-sync
 
 ```bash
 # execution layer — op-reth (op-geth is not supported)
-RETH_IMAGE=public.ecr.aws/hsk-group/op-reth:v2.8.1-h20-derivation
+RETH_IMAGE=public.ecr.aws/hskchain/op-reth:v2.8.1-h20-derivation
 # consensus layer — op-node
-NODE_IMAGE=public.ecr.aws/hsk-group/op-node:v1.20.1-h20-derivation
+NODE_IMAGE=public.ecr.aws/hskchain/op-node:v1.20.1-h20-derivation
 ```
 
 ### 2. Update `rollup.json` and `genesis.json`
