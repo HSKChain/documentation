@@ -1,0 +1,427 @@
+---
+title: Challenger
+description: Run an external Type-8 op-challenger for HSKChain. This guide covers prerequisites, Docker Compose setup, signer configuration, preflight checks, and day-2 operations for cannon-kona fault-proof games.
+---
+
+This guide starts one external **op-challenger** that handles Type-8 `cannon-kona` games on HSKChain.
+
+The challenger reads games and RPC data, generates fault-proof traces, and uses the configured signer to submit L1 transactions such as `attack`, `defend`, `step`, `resolve`, `closeGame`, and `claimCredit`.
+
+<Note title="Assumptions">
+  - Type-8 uses **cannon-kona**.
+  - The L2 RPC is a verifier **op-reth** with proofs-history enabled.
+  - The Rollup RPC is a verifier **kona-node** paired with that op-reth.
+  - Signer credentials are injected through a separate Secret file — never committed to Git.
+</Note>
+
+## Prerequisites
+
+The chain operator must publish:
+
+1. An immutable op-challenger image digest, or the exact source commit and reproducible build instructions.
+2. The Type-8 DisputeGameFactory address.
+3. `rollup.json`.
+4. `genesis.json`.
+5. The canonical `prestate.bin.gz`, its commitment, and checksum.
+6. Matching component versions and artifact checksums.
+
+Every protocol upgrade guide must publish the new prestate commitment and the SHA-256 checksum of its canonical `prestate.bin.gz`. Operators must use the values from the guide for the target upgrade and must not reuse a prestate or checksum from an earlier release.
+
+### Current HSKChain Type-8 release (Beryl / H20)
+
+HSKChain does **not** use Optimism Labs `standard-prestates.toml`. The prestate below is from the shared `h20-derivation` FPVM build and is the same for Testnet (`133`) and Mainnet (`177`). Factory proxies differ per network. Values are also mirrored in the [Beryl Network Upgrade](/docs/Notices/Beryl-Upgrade#fault-proof-release-type-8--cannon-kona) notice.
+
+| Field | Value |
+|-------|-------|
+| Release line | `h20-derivation` |
+| `EXPECTED_PRESTATE_COMMITMENT` | `0x03fed4031723eed88be8549ca7d68158eb3e46c606689261bdb0bb590f66ee4d` |
+| `EXPECTED_PRESTATE_SHA256` | `24a7bb37c507964e526123f4c35f8853a5dec0d8d264cf1e0dbc88fe5a40775c` |
+| Prestate download | [`0x03fed403….bin.gz`](https://hashkeychain.s3.ap-southeast-1.amazonaws.com/oplabs-network-data/proofs/kona/cannon/0x03fed4031723eed88be8549ca7d68158eb3e46c606689261bdb0bb590f66ee4d.bin.gz) |
+| DisputeGameFactoryProxy (Testnet `133`) | [`0x799E013e33d05E48c8b774bFD83aaA82E92049b2`](https://sepolia.etherscan.io/address/0x799E013e33d05E48c8b774bFD83aaA82E92049b2) |
+| DisputeGameFactoryProxy (Mainnet `177`) | [`0x04Ec030f362CE5A0b5Fe2d4B4219f287C2EBDE50`](https://etherscan.io/address/0x04Ec030f362CE5A0b5Fe2d4B4219f287C2EBDE50) |
+| Kona | `1.0.1` |
+| op-challenger source ref | `h20-derivation` |
+| `CHALLENGER_IMAGE` | `public.ecr.aws/hskchain/op-challenger:h20-derivation` |
+
+Node images for the same release line remain `op-node:v1.20.1-h20-derivation` and `op-reth:v2.8.1-h20-derivation`. Factory addresses match [Contract Addresses](/docs/Build-on-HashKey-Chain/Contract-Addresses).
+
+The external operator may build the challenger image and prestate instead of using prebuilt artifacts. A self-built release must use the exact source commit, toolchain, and reproducible build procedure published by the chain operator.
+
+The chain operator should still publish the canonical prestate because the onchain `absolutePrestate` is only a VM state commitment; it is not a file download and is not necessarily the SHA-256 digest of `prestate.bin.gz`.
+
+If the operator builds the prestate independently, the generated `prestate-proof.json` `.pre` value must match the selected game's onchain `absolutePrestate()` before the signer is enabled. The generated `prestate.bin.gz` SHA-256 checksum must also match the checksum published in the upgrade guide.
+
+The external operator must provide (self-hosted; HSKChain does not operate public challenger RPCs):
+
+1. An L1 execution RPC.
+2. An L1 Beacon API.
+3. A self-run L2 verifier **op-reth** RPC with proofs-history enabled (see [RPC & Node Provider](/docs/Build-on-HashKey-Chain/RPC-Node-Provider)).
+4. A self-run verifier **kona-node** / **op-node** Rollup RPC paired with that op-reth.
+5. A challenger signer with sufficient native L1 ETH.
+6. Persistent storage.
+
+The challenger image, whether published or locally built, must contain:
+
+```text
+/usr/local/bin/op-challenger
+/usr/local/bin/cannon
+/usr/local/bin/kona-host
+```
+
+All three binaries and the prestate must come from the same release.
+
+## Create the working directory
+
+```bash
+mkdir -p type8-challenger/artifacts
+mkdir -p type8-challenger/secrets/signer-tls
+cd type8-challenger
+```
+
+Place the release artifacts in:
+
+```text
+artifacts/
+├── rollup.json
+├── genesis.json
+└── prestate.bin.gz
+```
+
+Do not replace one artifact independently while active games depend on the current release.
+
+## Create the public `.env` configuration
+
+```bash
+# Prefer an immutable digest over a mutable tag.
+CHALLENGER_IMAGE=public.ecr.aws/hskchain/op-challenger:h20-derivation
+
+OP_CHALLENGER_DATADIR=/data/challenger
+
+# Values published in the target upgrade guide (Beryl / H20 Type-8).
+# Testnet: L1=11155111 (Sepolia), L2=133. Mainnet: L1=1, L2=177.
+EXPECTED_L1_CHAIN_ID=<l1-chain-id>
+EXPECTED_L2_CHAIN_ID=<133-or-177>
+EXPECTED_PRESTATE_COMMITMENT=0x03fed4031723eed88be8549ca7d68158eb3e46c606689261bdb0bb590f66ee4d
+EXPECTED_PRESTATE_SHA256=24a7bb37c507964e526123f4c35f8853a5dec0d8d264cf1e0dbc88fe5a40775c
+TYPE8_GAME_ADDRESS=0x<verification-game-address>
+
+# Type-8 uses cannon-kona only.
+OP_CHALLENGER_TRACE_TYPE=cannon-kona
+
+# L1 execution and Beacon endpoints (operator-provided).
+OP_CHALLENGER_L1_ETH_RPC=https://<l1-rpc>
+OP_CHALLENGER_L1_BEACON=https://<l1-beacon>
+
+# Self-run verifier op-reth with proofs-history enabled — not a public HSKChain RPC.
+OP_CHALLENGER_L2_ETH_RPC=http://127.0.0.1:<op-reth-port>
+
+# Self-run verifier kona-node / op-node Rollup RPC paired with the op-reth above.
+OP_CHALLENGER_ROLLUP_RPC=http://127.0.0.1:<rollup-rpc-port>
+
+# Testnet DGF proxy 0x799E…49b2 / Mainnet DGF proxy 0x04Ec…DE50
+OP_CHALLENGER_GAME_FACTORY_ADDRESS=0x<dispute-game-factory-proxy>
+
+OP_CHALLENGER_CANNON_KONA_ROLLUP_CONFIG=/data/challenger/rollup.json
+OP_CHALLENGER_CANNON_KONA_L2_GENESIS=/data/challenger/genesis.json
+# Local copy of the published prestate.bin.gz (download from the upgrade guide).
+OP_CHALLENGER_CANNON_KONA_PRESTATE=/data/challenger/prestate.bin.gz
+
+# Fee floors, not fee caps. Adjust them for the target L1.
+OP_CHALLENGER_TXMGR_MIN_BASEFEE=0.1
+OP_CHALLENGER_TXMGR_MIN_TIP_CAP=0.1
+```
+
+<Note title="Secrets hygiene" type="warning">
+  Do not place RPC URLs containing API tokens in Git. Put an authenticated local proxy in front of the provider and store only the proxy URL in `.env`.
+</Note>
+
+The image already configures the Cannon and Kona-host binary paths. Operators do not need to set those paths again.
+
+## Create the signer secret
+
+Create:
+
+```text
+secrets/challenger-signer.env
+```
+
+### Remote signer
+
+```bash
+OP_CHALLENGER_SIGNER_ENDPOINT=https://<remote-signer>
+OP_CHALLENGER_SIGNER_ADDRESS=0x<challenger-address>
+OP_CHALLENGER_SIGNER_HEADER='Authorization=Bearer <secret>'
+OP_CHALLENGER_SIGNER_TLS_ENABLED=false
+```
+
+If the signer requires mTLS:
+
+```bash
+OP_CHALLENGER_SIGNER_TLS_ENABLED=true
+OP_CHALLENGER_SIGNER_TLS_CA=/run/secrets/signer-tls/ca.crt
+OP_CHALLENGER_SIGNER_TLS_CERT=/run/secrets/signer-tls/tls.crt
+OP_CHALLENGER_SIGNER_TLS_KEY=/run/secrets/signer-tls/tls.key
+```
+
+Place the certificates in:
+
+```text
+secrets/signer-tls/ca.crt
+secrets/signer-tls/tls.crt
+secrets/signer-tls/tls.key
+```
+
+### Local private key
+
+Use a local private key only when a remote signer is unavailable:
+
+```bash
+OP_CHALLENGER_PRIVATE_KEY=0x<private-key>
+```
+
+Configure exactly one signer method. Do not configure both.
+
+Protect the Secret files:
+
+```bash
+chmod 0600 secrets/challenger-signer.env
+chmod 0600 secrets/signer-tls/* 2>/dev/null || true
+```
+
+Never commit `secrets/` or include signer credentials in logs or support tickets.
+
+## Create the entrypoint
+
+Create `entrypoint.sh`:
+
+```sh
+#!/bin/sh
+set -eu
+
+set -a
+. /run/secrets/challenger-signer.env
+set +a
+
+mkdir -p /data/challenger /data/tmp
+
+for file in rollup.json genesis.json prestate.bin.gz; do
+  test -s "/artifacts/$file"
+  if [ ! -f "/data/challenger/$file" ]; then
+    cp "/artifacts/$file" "/data/challenger/$file"
+  fi
+done
+
+exec op-challenger "$@"
+```
+
+Make it executable:
+
+```bash
+chmod 0750 entrypoint.sh
+```
+
+On first start, the entrypoint copies the read-only release artifacts into the persistent volume. Later restarts reuse the same configuration, game data, traces, proofs, and preimages.
+
+## Create `docker-compose.yml`
+
+```yaml
+services:
+  challenger:
+    image: ${CHALLENGER_IMAGE}
+    restart: unless-stopped
+    env_file:
+      - .env
+    read_only: true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=1g
+    environment:
+      TMPDIR: /data/tmp
+    volumes:
+      - challenger-data:/data
+      - ./artifacts:/artifacts:ro
+      - ./entrypoint.sh:/usr/local/bin/challenger-entrypoint:ro
+      - ./secrets/challenger-signer.env:/run/secrets/challenger-signer.env:ro
+      - ./secrets/signer-tls:/run/secrets/signer-tls:ro
+    entrypoint:
+      - /bin/sh
+      - /usr/local/bin/challenger-entrypoint
+
+volumes:
+  challenger-data:
+```
+
+## Run the required preflight checks
+
+Load the public configuration:
+
+```bash
+set -a
+. ./.env
+set +a
+```
+
+Verify the L1 and L2 chain IDs:
+
+```bash
+test "$(cast chain-id --rpc-url "$OP_CHALLENGER_L1_ETH_RPC")" \
+  = "$EXPECTED_L1_CHAIN_ID"
+
+test "$(cast chain-id --rpc-url "$OP_CHALLENGER_L2_ETH_RPC")" \
+  = "$EXPECTED_L2_CHAIN_ID"
+```
+
+Verify the prestate checksum and onchain commitment:
+
+```bash
+ACTUAL_PRESTATE_SHA256="$(
+  sha256sum artifacts/prestate.bin.gz | awk '{print $1}'
+)"
+test "$ACTUAL_PRESTATE_SHA256" = "$EXPECTED_PRESTATE_SHA256"
+
+ONCHAIN_PRESTATE="$(
+  cast call "$TYPE8_GAME_ADDRESS" "absolutePrestate()(bytes32)" \
+    --rpc-url "$OP_CHALLENGER_L1_ETH_RPC"
+)"
+test "${ONCHAIN_PRESTATE,,}" = "${EXPECTED_PRESTATE_COMMITMENT,,}"
+```
+
+Verify the Factory and verification game:
+
+```bash
+test "$(cast code "$OP_CHALLENGER_GAME_FACTORY_ADDRESS" \
+  --rpc-url "$OP_CHALLENGER_L1_ETH_RPC")" != "0x"
+
+GAME_TYPE="$(
+  cast call "$TYPE8_GAME_ADDRESS" "gameType()(uint32)" \
+    --rpc-url "$OP_CHALLENGER_L1_ETH_RPC" | awk '{print $1}'
+)"
+test "$GAME_TYPE" = "8"
+
+ROOT_CLAIM="$(
+  cast call "$TYPE8_GAME_ADDRESS" "rootClaim()(bytes32)" \
+    --rpc-url "$OP_CHALLENGER_L1_ETH_RPC"
+)"
+EXTRA_DATA="$(
+  cast call "$TYPE8_GAME_ADDRESS" "extraData()(bytes)" \
+    --rpc-url "$OP_CHALLENGER_L1_ETH_RPC"
+)"
+REGISTERED_GAME="$(
+  cast call "$OP_CHALLENGER_GAME_FACTORY_ADDRESS" \
+    "games(uint32,bytes32,bytes)(address,uint64)" \
+    "$GAME_TYPE" "$ROOT_CLAIM" "$EXTRA_DATA" \
+    --rpc-url "$OP_CHALLENGER_L1_ETH_RPC" | awk 'NR==1 {print $1}'
+)"
+test "${REGISTERED_GAME,,}" = "${TYPE8_GAME_ADDRESS,,}"
+```
+
+Verify that the L2 proof window covers the game starting block:
+
+```bash
+START_BLOCK="$(
+  cast call "$TYPE8_GAME_ADDRESS" "startingBlockNumber()(uint256)" \
+    --rpc-url "$OP_CHALLENGER_L1_ETH_RPC" | awk '{print $1}'
+)"
+TARGET_BLOCK="$(
+  cast call "$TYPE8_GAME_ADDRESS" "l2BlockNumber()(uint256)" \
+    --rpc-url "$OP_CHALLENGER_L1_ETH_RPC" | awk '{print $1}'
+)"
+START_BLOCK_HEX="$(printf '0x%x' "$START_BLOCK")"
+TARGET_BLOCK_HEX="$(printf '0x%x' "$TARGET_BLOCK")"
+
+cast rpc eth_getProof \
+  0x4200000000000000000000000000000000000016 \
+  '[]' \
+  "$START_BLOCK_HEX" \
+  --rpc-url "$OP_CHALLENGER_L2_ETH_RPC" >/dev/null
+```
+
+Verify the paired Rollup RPC:
+
+```bash
+cast rpc optimism_syncStatus \
+  --rpc-url "$OP_CHALLENGER_ROLLUP_RPC" >/dev/null
+
+cast rpc optimism_outputAtBlock "$START_BLOCK_HEX" \
+  --rpc-url "$OP_CHALLENGER_ROLLUP_RPC" >/dev/null
+
+cast rpc optimism_outputAtBlock "$TARGET_BLOCK_HEX" \
+  --rpc-url "$OP_CHALLENGER_ROLLUP_RPC" >/dev/null
+```
+
+All commands above must exit successfully before the signer-enabled challenger is started.
+
+## Start the challenger
+
+```bash
+docker compose --env-file .env up -d
+docker compose logs -f challenger
+```
+
+Expected logs include:
+
+```text
+Game info
+Performing action
+```
+
+The following messages indicate a configuration or RPC problem:
+
+```text
+Game type not configured for play
+failed to validate prestate
+distance to target block exceeds maximum proof window
+```
+
+Inspect the container:
+
+```bash
+docker compose ps
+docker compose logs --tail 200 challenger
+docker volume inspect "$(basename "$PWD")_challenger-data"
+```
+
+## Operations
+
+- Do not delete `challenger-data` while any game is active, unresolved, or has unclaimed credit.
+- Do not run two challengers with the same signer unless transaction nonces are coordinated.
+- Do not independently replace op-challenger, Cannon, Kona host, the prestate, rollup config, or genesis while active games use the existing release.
+- The Rollup RPC and L2 execution RPC must belong to the same verifier EL/CL stack.
+
+Safe restart:
+
+```bash
+docker compose stop challenger
+docker compose rm -f challenger
+docker compose --env-file .env up -d
+```
+
+## Troubleshooting
+
+### Games are discovered but no response is submitted
+
+Check:
+
+- `OP_CHALLENGER_TRACE_TYPE=cannon-kona`
+- signer address
+- Factory address
+- local prestate matches the onchain `absolutePrestate()`
+- RPC endpoints expose the required historical and debug methods
+
+### `distance to target block exceeds maximum proof window`
+
+The L2 op-reth does not retain historical proofs back to the active game's starting block. Expand and backfill the proofs-history window, then restart the challenger.
+
+### Execution root returns `0x03 UNFINISHED`
+
+Check that the game's `splitDepth` and `maxGameDepth`, and the challenger, Cannon, Kona host, and prestate all come from the same release. Do not repeatedly send a transaction that the game rejects with `UnexpectedRootClaim`.
+
+### Credit is not yet withdrawable
+
+After game resolution and ASR finality, the first `claimCredit` call starts the DelayedWETH unlock period. Call it again after the delay to receive the ETH.
+
+## Related
+
+- [RPC & Node Provider](/docs/Build-on-HashKey-Chain/RPC-Node-Provider) — verifier op-reth + op-node setup
+- [Contract Addresses](/docs/Build-on-HashKey-Chain/Contract-Addresses) — L1 / L2 system contracts including DisputeGameFactory
