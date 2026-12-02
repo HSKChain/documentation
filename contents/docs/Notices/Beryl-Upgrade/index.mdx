@@ -83,10 +83,33 @@ All times are UTC.
 
 The following software versions are required for the Beryl upgrade. These are the versions node operators must be running before the activation time.
 
+HSKChain publishes its own release line under the `*-h20-derivation` image tags. Do **not** treat Optimism Labs `standard-prestates.toml` keys (kona-client / op-program short tags) as HSKChain version identifiers — the execution and derivation paths differ, so prestates and challenger artifacts must come from HSKChain.
+
 | Component | Required Version | Docker Image |
 |-----------|------------------|--------------|
 | op-reth | `v2.8.1-h20-derivation` | `public.ecr.aws/hskchain/op-reth:v2.8.1-h20-derivation` |
 | op-node | `v1.20.1-h20-derivation` | `public.ecr.aws/hskchain/op-node:v1.20.1-h20-derivation` |
+
+### Fault-proof release (Type-8 / cannon-kona)
+
+External [challenger](/docs/Build-on-HashKey-Chain/Challenger) operators need the HSKChain Type-8 release, not the OP Labs public challenger/prestate set. Keep this table in sync whenever the FPVM program, Cannon, or Kona host changes.
+
+The **prestate is tied to the `h20-derivation` FPVM build**, not to a specific L2 chain id — Testnet (`133`) and Mainnet (`177`) use the same commitment and file. Factory addresses differ per network ([Contract Addresses](/docs/Build-on-HashKey-Chain/Contract-Addresses)); onchain `gameArgs(8)` must use this prestate when Type-8 is registered.
+
+| Artifact | Value |
+|----------|-------|
+| Release line | `h20-derivation` (Beryl / H20) |
+| Trace type | Type-8 `cannon-kona` |
+| `absolutePrestate` | `0x03fed4031723eed88be8549ca7d68158eb3e46c606689261bdb0bb590f66ee4d` |
+| `prestate.bin.gz` SHA-256 | `24a7bb37c507964e526123f4c35f8853a5dec0d8d264cf1e0dbc88fe5a40775c` |
+| Prestate download | [`0x03fed403….bin.gz`](https://hashkeychain.s3.ap-southeast-1.amazonaws.com/oplabs-network-data/proofs/kona/cannon/0x03fed4031723eed88be8549ca7d68158eb3e46c606689261bdb0bb590f66ee4d.bin.gz) |
+| DisputeGameFactoryProxy (Testnet `133`) | [`0x799E013e33d05E48c8b774bFD83aaA82E92049b2`](https://sepolia.etherscan.io/address/0x799E013e33d05E48c8b774bFD83aaA82E92049b2) |
+| DisputeGameFactoryProxy (Mainnet `177`) | [`0x04Ec030f362CE5A0b5Fe2d4B4219f287C2EBDE50`](https://etherscan.io/address/0x04Ec030f362CE5A0b5Fe2d4B4219f287C2EBDE50) |
+| op-challenger image | `public.ecr.aws/hskchain/op-challenger:h20-derivation` |
+| op-challenger source ref | `h20-derivation` |
+| Kona (bake default) | `1.0.1` |
+
+`absolutePrestate` is a VM state commitment. It is **not** the SHA-256 of `prestate.bin.gz`. Operators must verify both values independently before enabling a signer.
 
 ## Required Actions for Node Operators
 

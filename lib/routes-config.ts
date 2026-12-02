@@ -56,6 +56,7 @@ export const ROUTES: EachRoute[] = [
       },
       { title: "Fee", href: "/Fee" },
       { title: "RPC & Node Provider", href: "/RPC-Node-Provider" },
+      { title: "Challenger", href: "/Challenger" },
     ],
   },{
     title: "Learn",
