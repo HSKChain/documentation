@@ -293,4 +293,33 @@ chmod +x ./upgrade.sh
 ./upgrade.sh
 ```
 
-Unlike op-geth, op-reth does not need a separate `init` step — it loads `--chain` from genesis on startup.
+Unlike op-geth, op-reth does not need a separate chain `init` for ordinary RPC nodes — it loads `--chain` from genesis on startup.
+
+## Fault-proof verifier: proofs-history
+
+Ordinary RPC nodes do **not** need proofs-history. Operators who run a verifier EL for [op-challenger](/docs/Build-on-HashKey-Chain/Challenger) (Type-8 / cannon-kona) **must**:
+
+1. Stop op-reth.
+2. Run **`op-reth proofs init`** once against the datadir and a dedicated proofs DB path.
+3. Restart with `--proofs-history`, the same `--proofs-history.storage-path`, and a `--proofs-history.window` large enough for the dispute-game lookback (default `1296000` ≈ 30 days at 2s blocks).
+
+`proofs init` seeds at the current tip only; it does not backfill. Prefer starting from genesis or an old-enough snapshot so the window covers active games after sync.
+
+```bash
+# one-time (node stopped)
+docker run --rm \
+  -v /path/to/reth-datadir:/data \
+  -v ./config/genesis.json:/config/genesis.json:ro \
+  "$RETH_IMAGE" \
+  proofs init \
+    --datadir /data \
+    --chain /config/genesis.json \
+    --proofs-history.storage-path /data/proofs-db
+
+# then start the reth service with extra args, for example:
+#   --proofs-history
+#   --proofs-history.storage-path /data/proofs-db
+#   --proofs-history.window 1296000
+```
+
+Confirm with `debug_proofsSyncStatus` on the EL RPC. Full challenger wiring is in the [Challenger](/docs/Build-on-HashKey-Chain/Challenger) guide.

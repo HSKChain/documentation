@@ -55,10 +55,59 @@ The external operator must provide (self-hosted; HSKChain does not operate publi
 
 1. An L1 execution RPC.
 2. An L1 Beacon API.
-3. A self-run L2 verifier **op-reth** RPC with proofs-history enabled (see [RPC & Node Provider](/docs/Build-on-HashKey-Chain/RPC-Node-Provider)).
+3. A self-run L2 verifier **op-reth** RPC with **proofs-history** enabled (see below and [RPC & Node Provider](/docs/Build-on-HashKey-Chain/RPC-Node-Provider)).
 4. A self-run verifier **kona-node** / **op-node** Rollup RPC paired with that op-reth.
 5. A challenger signer with sufficient native L1 ETH.
 6. Persistent storage.
+
+### Verifier op-reth: proofs-history required
+
+Type-8 challenger workloads call `eth_getProof` against historical L2 state. A normal RPC / pruned op-reth is **not** enough. The verifier execution client must:
+
+1. Use the same `h20-derivation` op-reth image as the [Beryl](/docs/Notices/Beryl-Upgrade) release.
+2. Keep enough chain history for every still-active dispute game (permissionless lookback is typically ~28 days).
+3. Run with the **proofs-history** store enabled.
+4. **Initialize that store once before the first start** — if you pass `--proofs-history` without `proofs init`, op-reth refuses to start (`Proofs storage not initialized`).
+
+`proofs init` only seeds the proofs DB at the **current tip** and does **not** backfill older blocks. After init, proofs fill **forward** as the node syncs. Initialize from genesis or from a snapshot whose tip is already old enough that, after catch-up, the retained window covers the dispute-game period.
+
+With the node **stopped**, initialize proofs storage (adjust paths to your datadir / genesis mount):
+
+```bash
+docker run --rm \
+  -v /path/to/reth-datadir:/data \
+  -v /path/to/genesis.json:/config/genesis.json:ro \
+  public.ecr.aws/hskchain/op-reth:v2.8.1-h20-derivation \
+  proofs init \
+    --datadir /data \
+    --chain /config/genesis.json \
+    --proofs-history.storage-path /data/proofs-db
+```
+
+Then start op-reth with proofs-history enabled (add these flags to your existing node command / compose service):
+
+```bash
+op-reth node \
+  ... \
+  --proofs-history \
+  --proofs-history.storage-path /data/proofs-db \
+  --proofs-history.window 1296000
+```
+
+| Flag | Purpose |
+|------|---------|
+| `--proofs-history` | Enable the historical proofs ExEx and RPC overrides |
+| `--proofs-history.storage-path` | Persistent MDBX path for the proofs sidecar (must match `proofs init`) |
+| `--proofs-history.window` | Retention in blocks (default `1296000` ≈ 30 days at 2s block time) |
+
+Also expose the APIs the challenger needs (at least `eth` plus `debug` for proof / trace helpers). Verify the proofs store after startup:
+
+```bash
+curl -s http://127.0.0.1:8545 -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","method":"debug_proofsSyncStatus","params":[],"id":1}'
+```
+
+Expect `earliest` / `latest` block numbers. `eth_getProof` is served from the store for blocks in that range. Requests older than `earliest` fail or fall back to the slow default path.
 
 The challenger image, whether published or locally built, must contain:
 
@@ -411,7 +460,11 @@ Check:
 
 ### `distance to target block exceeds maximum proof window`
 
-The L2 op-reth does not retain historical proofs back to the active game's starting block. Expand and backfill the proofs-history window, then restart the challenger.
+The L2 op-reth does not retain historical proofs back to the active game's starting block. Increase `--proofs-history.window`, re-init / rebuild the proofs store from an older tip if needed, wait until `debug_proofsSyncStatus` covers the game start block, then restart the challenger.
+
+### `Proofs storage not initialized`
+
+op-reth was started with `--proofs-history` before `op-reth proofs init`. Stop the node, run `proofs init` against the same `--datadir` and `--proofs-history.storage-path`, then start again.
 
 ### Execution root returns `0x03 UNFINISHED`
 

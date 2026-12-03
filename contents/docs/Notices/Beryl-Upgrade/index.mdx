@@ -111,6 +111,8 @@ The **prestate is tied to the `h20-derivation` FPVM build**, not to a specific L
 
 `absolutePrestate` is a VM state commitment. It is **not** the SHA-256 of `prestate.bin.gz`. Operators must verify both values independently before enabling a signer.
 
+Challenger verifiers must run **op-reth with proofs-history**: run `op-reth proofs init` once before the first start, then enable `--proofs-history` / `--proofs-history.storage-path` (and a sufficient `--proofs-history.window`). See [Challenger](/docs/Build-on-HashKey-Chain/Challenger#verifier-op-reth-proofs-history-required).
+
 ## Required Actions for Node Operators
 
 Follow the [RPC & Node Provider](/docs/Build-on-HashKey-Chain/RPC-Node-Provider) guide if you are setting up a node from scratch. Existing operators should:
