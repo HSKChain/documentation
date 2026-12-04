@@ -50,12 +50,14 @@ curl -o rollup.json "https://hashkeychain.s3.ap-southeast-1.amazonaws.com/mainne
 curl -o genesis.json "https://hashkeychain.s3.ap-southeast-1.amazonaws.com/mainnet/genesis.json"
 ```
 
-### Confirmed `rollup.json` values (Testnet)
+### Confirmed `rollup.json` values
 
-| Field | Testnet value | Mainnet |
-| ----- | ------------- | ------- |
-| `h20_time` | `1796194800` (2026-12-02 07:00:00 UTC) | TBA |
-| `h20_activation_admin` | `0x6d0FdA4aFE51973c8b49F36958463753d80fe44f` (HSK Testnet Safe multisig) | TBA |
+| Field | Testnet | Mainnet |
+| ----- | ------- | ------- |
+| `h20_time` | `1796194800` (2026-12-02 07:00:00 UTC) | `1797231600` (2026-12-14 07:00:00 UTC) |
+| `h20_activation_admin` | `0x6d0FdA4aFE51973c8b49F36958463753d80fe44f` (HSK Testnet Safe multisig) | `0xd76d187d9D142Fccc4446fbB1F0851508c2E892B` |
+
+Testnet:
 
 ```json
 {
@@ -64,8 +66,17 @@ curl -o genesis.json "https://hashkeychain.s3.ap-southeast-1.amazonaws.com/mainn
 }
 ```
 
+Mainnet:
+
+```json
+{
+  "h20_time": 1797231600,
+  "h20_activation_admin": "0xd76d187d9D142Fccc4446fbB1F0851508c2E892B"
+}
+```
+
 <Note title="Config publication" type="warning">
-  Do not restart onto Beryl until the published `rollup.json` / `genesis.json` at the URLs above include these fields. Mainnet values will be announced separately.
+  Do not restart onto Beryl until the published `rollup.json` / `genesis.json` at the URLs above include these fields for your network.
 </Note>
 
 ## Activation Schedule
@@ -73,11 +84,11 @@ curl -o genesis.json "https://hashkeychain.s3.ap-southeast-1.amazonaws.com/mainn
 All times are UTC.
 
 - **Testnet** Beryl activation: **2026-12-02 07:00:00 UTC** (15:00 UTC+8).
-- **Mainnet** activation time is TBA and will be announced separately.
+- **Mainnet** Beryl activation: **2026-12-14 07:00:00 UTC** (15:00 UTC+8).
 
 | Hardfork | Testnet (UTC) | Testnet Unix | Mainnet (UTC) | Mainnet Unix |
 |----------|---------------|--------------|---------------|--------------|
-| Beryl | 2026-12-02 07:00:00 | `1796194800` | TBA | TBA |
+| Beryl | 2026-12-02 07:00:00 | `1796194800` | 2026-12-14 07:00:00 | `1797231600` |
 
 ## Component Versions
 
@@ -130,14 +141,16 @@ NODE_IMAGE=public.ecr.aws/hskchain/op-node:v1.20.1-h20-derivation
 
 ### 2. Update `rollup.json` and `genesis.json`
 
-Pull the latest configuration files from the official URLs (see [Rollup & genesis configuration](#rollup--genesis-configuration) above). Confirm that `rollup.json` contains:
+Pull the latest configuration files from the official URLs (see [Rollup & genesis configuration](#rollup--genesis-configuration) above). Confirm that `rollup.json` contains the correct network values, for example Mainnet:
 
 ```json
 {
-  "h20_time": 1796194800,
-  "h20_activation_admin": "0x6d0FdA4aFE51973c8b49F36958463753d80fe44f"
+  "h20_time": 1797231600,
+  "h20_activation_admin": "0xd76d187d9D142Fccc4446fbB1F0851508c2E892B"
 }
 ```
+
+Testnet operators should instead see `h20_time: 1796194800` and admin `0x6d0FdA4aFE51973c8b49F36958463753d80fe44f`.
 
 If your `.env` sets `ROLLUP_CONFIG_URL` and `GENESIS_URL` to the official URLs, re-run `./fetch-config.sh` so both **op-node** and **op-reth** load the new config:
 
