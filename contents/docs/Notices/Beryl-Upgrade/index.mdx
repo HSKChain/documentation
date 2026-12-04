@@ -50,12 +50,16 @@ curl -o rollup.json "https://hashkeychain.s3.ap-southeast-1.amazonaws.com/mainne
 curl -o genesis.json "https://hashkeychain.s3.ap-southeast-1.amazonaws.com/mainnet/genesis.json"
 ```
 
-### Confirmed `rollup.json` values
+### Confirmed values
 
-| Field | Testnet | Mainnet |
-| ----- | ------- | ------- |
-| `h20_time` | `1796194800` (2026-12-02 07:00:00 UTC) | `1797231600` (2026-12-14 07:00:00 UTC) |
-| `h20_activation_admin` | `0x6d0FdA4aFE51973c8b49F36958463753d80fe44f` (HSK Testnet Safe multisig) | `0xd76d187d9D142Fccc4446fbB1F0851508c2E892B` |
+The same activation parameters appear in both files, with **different key names**:
+
+| Meaning | `rollup.json` | `genesis.json` (`config`) | Testnet | Mainnet |
+| ------- | ------------- | ------------------------- | ------- | ------- |
+| Activation time | `h20_time` | `h20Time` | `1796194800` (2026-12-02 07:00:00 UTC) | `1797231600` (2026-12-14 07:00:00 UTC) |
+| Activation Registry admin | `h20_activation_admin` | `h20ActivationAdmin` | `0x6d0FdA4aFE51973c8b49F36958463753d80fe44f` | `0xd76d187d9D142Fccc4446fbB1F0851508c2E892B` |
+
+#### `rollup.json`
 
 Testnet:
 
@@ -75,8 +79,28 @@ Mainnet:
 }
 ```
 
+#### `genesis.json` (`config`)
+
+Testnet:
+
+```json
+{
+  "h20Time": 1796194800,
+  "h20ActivationAdmin": "0x6d0FdA4aFE51973c8b49F36958463753d80fe44f"
+}
+```
+
+Mainnet:
+
+```json
+{
+  "h20Time": 1797231600,
+  "h20ActivationAdmin": "0xd76d187d9D142Fccc4446fbB1F0851508c2E892B"
+}
+```
+
 <Note title="Config publication" type="warning">
-  Do not restart onto Beryl until the published `rollup.json` / `genesis.json` at the URLs above include these fields for your network.
+  Do not restart onto Beryl until the published `rollup.json` **and** `genesis.json` at the URLs above include these fields for your network.
 </Note>
 
 ## Activation Schedule
@@ -141,7 +165,9 @@ NODE_IMAGE=public.ecr.aws/hskchain/op-node:v1.20.1-h20-derivation
 
 ### 2. Update `rollup.json` and `genesis.json`
 
-Pull the latest configuration files from the official URLs (see [Rollup & genesis configuration](#rollup--genesis-configuration) above). Confirm that `rollup.json` contains the correct network values, for example Mainnet:
+Pull the latest configuration files from the official URLs (see [Rollup & genesis configuration](#rollup--genesis-configuration) above). Confirm **both** files for your network. Mainnet example:
+
+`rollup.json`:
 
 ```json
 {
@@ -150,7 +176,16 @@ Pull the latest configuration files from the official URLs (see [Rollup & genesi
 }
 ```
 
-Testnet operators should instead see `h20_time: 1796194800` and admin `0x6d0FdA4aFE51973c8b49F36958463753d80fe44f`.
+`genesis.json` → `config`:
+
+```json
+{
+  "h20Time": 1797231600,
+  "h20ActivationAdmin": "0xd76d187d9D142Fccc4446fbB1F0851508c2E892B"
+}
+```
+
+Testnet uses `1796194800` and admin `0x6d0FdA4aFE51973c8b49F36958463753d80fe44f` in both files (with the same key-name difference).
 
 If your `.env` sets `ROLLUP_CONFIG_URL` and `GENESIS_URL` to the official URLs, re-run `./fetch-config.sh` so both **op-node** and **op-reth** load the new config:
 
