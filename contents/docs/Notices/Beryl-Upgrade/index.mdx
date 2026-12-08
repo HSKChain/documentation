@@ -141,7 +141,7 @@ The **prestate is tied to the `h20-derivation` FPVM build**, not to a specific L
 | DisputeGameFactoryProxy (Testnet `133`) | [`0x799E013e33d05E48c8b774bFD83aaA82E92049b2`](https://sepolia.etherscan.io/address/0x799E013e33d05E48c8b774bFD83aaA82E92049b2) |
 | DisputeGameFactoryProxy (Mainnet `177`) | [`0x04Ec030f362CE5A0b5Fe2d4B4219f287C2EBDE50`](https://etherscan.io/address/0x04Ec030f362CE5A0b5Fe2d4B4219f287C2EBDE50) |
 | op-challenger image | `public.ecr.aws/hskchain/op-challenger:h20-derivation` |
-| op-challenger source ref | `h20-derivation` |
+| op-challenger source ref | [`beryl-h20`](https://github.com/HSKChain/optimism/tree/beryl-h20) |
 | Kona (bake default) | `1.0.1` |
 
 `absolutePrestate` is a VM state commitment. It is **not** the SHA-256 of `prestate.bin.gz`. Operators must verify both values independently before enabling a signer.
